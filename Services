@@ -1,0 +1,68 @@
+using ProductApi.Models;
+
+namespace ProductApi.Services
+{
+    public interface IProductService
+    {
+        void SaveProductsToCache(List<Product> products);
+        List<Product> GetAllProductsFromCache();
+        List<Product> GetPagedProducts(int pageIndex, int pageSize);
+        List<Product> GetFilteredProducts(string category, int minYear);
+    }
+}
+
+
+///////////////////////////////////////////////////////////////////////////////
+
+
+using Microsoft.Extensions.Caching.Memory;
+using ProductApi.Models;
+
+namespace ProductApi.Services
+{
+    public class ProductService : IProductService
+    {
+        private readonly IMemoryCache _memoryCache;
+        private const string CacheKey = "products";
+
+        public ProductService(IMemoryCache memoryCache)
+        {
+            _memoryCache = memoryCache;
+        }
+
+        public void SaveProductsToCache(List<Product> products)
+        {
+            _memoryCache.Set(CacheKey, products);
+        }
+
+        public List<Product> GetAllProductsFromCache()
+        {
+            if (_memoryCache.TryGetValue(CacheKey, out List<Product> products))
+            {
+                return products;
+            }
+
+            return new List<Product>();
+        }
+
+        public List<Product> GetPagedProducts(int pageIndex, int pageSize)
+        {
+            var products = GetAllProductsFromCache();
+
+            return products
+                .Skip(pageIndex * pageSize)
+                .Take(pageSize)
+                .ToList();
+        }
+
+        public List<Product> GetFilteredProducts(string category, int minYear)
+        {
+            var products = GetAllProductsFromCache();
+
+            return products
+                .Where(p => p.Category.Equals(category, StringComparison.OrdinalIgnoreCase)
+                         && p.ReleaseYear >= minYear)
+                .ToList();
+        }
+    }
+}
